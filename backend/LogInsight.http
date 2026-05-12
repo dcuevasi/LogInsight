@@ -1,0 +1,55 @@
+@LogInsight_HostAddress = http://localhost:5056
+
+### Ingesta con defaults (ayer + publicada)
+POST {{LogInsight_HostAddress}}/ingest
+Accept: application/json
+
+###
+
+### Ingesta por fecha/estado
+POST {{LogInsight_HostAddress}}/ingest?fecha=01042026&estado=publicada
+Accept: application/json
+
+###
+
+### Consulta de datos
+GET {{LogInsight_HostAddress}}/tenders
+Accept: application/json
+
+###
+
+### Filtro por organizacion
+GET {{LogInsight_HostAddress}}/tenders?organization=municipalidad
+Accept: application/json
+
+###
+
+### Filtro por fecha
+GET {{LogInsight_HostAddress}}/tenders?date=2026-04-01
+Accept: application/json
+
+###
+
+### Metricas: suma por dia
+GET {{LogInsight_HostAddress}}/metrics/total-amount-by-day
+Accept: application/json
+
+###
+
+### Metricas: top organizaciones
+GET {{LogInsight_HostAddress}}/metrics/top-organizations?top=10
+Accept: application/json
+
+###
+
+### Metricas: promedio
+GET {{LogInsight_HostAddress}}/metrics/average-amount
+Accept: application/json
+
+###
+
+### Metricas: conteo por estado
+GET {{LogInsight_HostAddress}}/metrics/count-by-status
+Accept: application/json
+
+###
