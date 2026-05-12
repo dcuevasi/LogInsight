@@ -25,10 +25,28 @@ React 19 + TypeScript ──> ASP.NET Core API ──> PostgreSQL
 | Frontend | React 19, TypeScript, Vite |
 | API Docs | Swagger / OpenAPI |
 | Testing | xUnit, FluentAssertions, in-memory EF Core |
+| DevOps | Docker, Docker Compose |
 
 ## Setup
 
-### Requisitos
+### Docker (demostracion de containerizacion)
+
+```bash
+# Copiar template de variables de entorno
+cp .env.example .env
+# Editar .env con tu API key de Mercado Publico
+# MERCADOPUBLICO_API_KEY=TU_API_KEY
+
+docker compose up
+```
+
+La aplicacion estara disponible en `http://localhost` (frontend) y `http://localhost:5056/swagger` (API).
+
+**Nota sobre rendimiento**: la API de Mercado Publico impone ~2 segundos adicionales de latencia por request de detalle cuando se accede desde un contenedor (overhead de red de Docker Desktop en Windows). Para uso diario se recomienda desarrollo local (`dotnet run` + `npm run dev`), que procesa las mismas licitaciones en la mitad del tiempo. Los archivos `Dockerfile` y `docker-compose.yml` demuestran el diseño de containerizacion del proyecto: builds multi-stage, orquestacion de servicios, auto-migraciones y gestion de secretos via `.env`.
+
+### Desarrollo local
+
+**Requisitos**
 
 - .NET 9 SDK
 - Node.js 18+
@@ -190,9 +208,14 @@ LogInsight/
     Repositories/     # Acceso a datos
     Services/         # Logica de negocio
     LogInsight.Tests/ # Tests unitarios e integracion
+    Dockerfile        # Multi-stage .NET 9 build
   frontend/
     src/              # React App
     public/           # Assets estaticos
+    Dockerfile        # Build + nginx
+    nginx.conf        # Proxy inverso hacia el backend
+  docker-compose.yml  # Orquestacion de servicios
+  .env.example        # Template de variables de entorno
 ```
 
 ## Licencia

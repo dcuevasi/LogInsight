@@ -94,6 +94,12 @@ app.UseHttpsRedirection();
 app.UseCors(FrontendCorsPolicy);
 app.MapControllers();
 
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<LogInsight.Data.AppDbContext>();
+    db.Database.Migrate();
+}
+
 app.Run();
 
 public partial class Program;

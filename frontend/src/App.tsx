@@ -22,44 +22,6 @@ type CsvImportSummary = {
   unknownOrganizationPercentage: number
 }
 
-type IngestionStatus = {
-  status?: string | null
-  totalRecords: number
-  successRate: number
-  failureReasons: Record<string, number>
-  lastIngestedAt?: string | null
-  hasWarnings: boolean
-  lastDurationSeconds?: number | null
-  warningDetails: string[]
-}
-
-type IngestionErrorItem = {
-  errorCode: string
-  errorMessage: string
-  retryable: boolean
-  attemptCount: number
-  createdAt: string
-  failedData: string
-}
-
-type IngestionErrorsResponse = {
-  auditId: number
-  auditStatus: string
-  auditStartedAt: string
-  totalErrors: number
-  errors: IngestionErrorItem[]
-}
-
-type CsvExportDiagnostics = {
-  rowCount: number
-  detailCandidates: number
-  detailAttempts: number
-  detailSucceeded: number
-  detailTimeouts: number
-  detailFailed: number
-  detailRateLimited: number
-}
-
 type DataQuality = {
   total: number
   knownOrganizations: number
@@ -141,46 +103,28 @@ function toDdMmYyyy(value: string): string | null {
   return `${day}${month}${year}`
 }
 
-function formatDateForDisplay(value: string): string {
-  if (!value) return '-'
-  const [year, month, day] = value.split('-')
-  if (!year || !month || !day) return value
-  return `${day}-${month}-${year}`
-}
-
-function formatUtcDate(value: string): string {
-  if (!value) return '-'
-  const parsed = new Date(value)
-  if (Number.isNaN(parsed.getTime())) return value
-  return utcDateFmt.format(parsed)
-}
-
 async function toApiError(response: Response, fallback: string): Promise<Error> {
   try {
     const payload = (await response.json()) as { message?: string; detail?: string; title?: string }
     const parts = [payload.message, payload.detail, payload.title].filter(Boolean)
     if (parts.length > 0) return new Error(parts.join(' - '))
-  } catch {
-    // fallback below
-  }
+  } catch { /* fallback below */ }
   return new Error(fallback)
 }
 
 async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${API_BASE}${path}`)
-  if (!response.ok) {
-    throw await toApiError(response, `Error ${response.status} al consultar ${path}`)
-  }
+  if (!response.ok) throw await toApiError(response, `Error ${response.status} al consultar ${path}`)
   return response.json() as Promise<T>
 }
 
 function buildQuery(fecha: string, estado: string) {
   const params = new URLSearchParams()
-  const normalizedDate = toDdMmYyyy(fecha)
-  if (normalizedDate) params.set('fecha', normalizedDate)
+  const d = toDdMmYyyy(fecha)
+  if (d) params.set('fecha', d)
   if (estado.trim()) params.set('estado', estado.trim())
-  const query = params.toString()
-  return query ? `?${query}` : ''
+  const q = params.toString()
+  return q ? `?${q}` : ''
 }
 
 function buildDbQuery(date: string, estado: string) {
@@ -191,13 +135,11 @@ function buildDbQuery(date: string, estado: string) {
   return q ? `?${q}` : ''
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = window.URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = fileName
-  anchor.click()
-  window.URL.revokeObjectURL(url)
+function formatUtcDate(value: string): string {
+  if (!value) return '-'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return value
+  return utcDateFmt.format(d)
 }
 
 function App() {
@@ -215,9 +157,6 @@ function App() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null)
   const [importSummary, setImportSummary] = useState<CsvImportSummary | null>(null)
   const [showImportWarning, setShowImportWarning] = useState(false)
-  const [ingestionStatus, setIngestionStatus] = useState<IngestionStatus | null>(null)
-  const [ingestionErrors, setIngestionErrors] = useState<IngestionErrorItem[]>([])
-  const [csvExportDiagnostics, setCsvExportDiagnostics] = useState<CsvExportDiagnostics | null>(null)
   const [exportProgressLabel, setExportProgressLabel] = useState<string | null>(null)
   const [dataQuality, setDataQuality] = useState<DataQuality | null>(null)
   const [activeTab, setActiveTab] = useState<'table' | 'metrics'>('table')
@@ -272,28 +211,8 @@ function App() {
     }
   }, [selectedDate, estado])
 
-  const refreshIngestionStatus = useCallback(async () => {
-    try {
-      const data = await getJson<IngestionStatus>('/api/ingestionstatus')
-      setIngestionStatus(data)
-    } catch {
-      setIngestionStatus(null)
-    }
-  }, [])
-
-  const refreshIngestionErrors = useCallback(async () => {
-    try {
-      const data = await getJson<IngestionErrorsResponse>('/api/ingestionstatus/errors?limit=5')
-      setIngestionErrors(data.errors ?? [])
-    } catch {
-      setIngestionErrors([])
-    }
-  }, [])
-
   useEffect(() => { void refreshPreview() }, [refreshPreview])
   useEffect(() => { void refreshDataQuality() }, [refreshDataQuality])
-  useEffect(() => { void refreshIngestionStatus() }, [refreshIngestionStatus])
-  useEffect(() => { void refreshIngestionErrors() }, [refreshIngestionErrors])
 
   useEffect(() => {
     if (activeTab === 'metrics') {
@@ -334,16 +253,6 @@ function App() {
   }, [sortedTenders, page])
 
   const totalPages = Math.max(1, Math.ceil(sortedTenders.length / PAGE_SIZE))
-
-  const failureCount = useMemo(() => {
-    if (!ingestionStatus) return 0
-    return Object.values(ingestionStatus.failureReasons ?? {}).reduce((sum, v) => sum + v, 0)
-  }, [ingestionStatus])
-
-  const successPercentage = ingestionStatus ? percent.format(ingestionStatus.successRate * 100) : '0'
-  const lastIngestLabel = ingestionStatus?.lastIngestedAt
-    ? dateFmt.format(new Date(ingestionStatus.lastIngestedAt))
-    : 'Sin datos'
 
   const handleExportCsv = async () => {
     setError(null)
